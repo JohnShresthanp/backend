@@ -1,5 +1,5 @@
 import { verifyToken } from '../utils/jwt.js';
-import { prisma } from '../config/db.js';
+import { prisma } from '../lib/prisma.js';
 
 const hydrateUser = async (token) => {
     const payload = verifyToken(token);
@@ -49,6 +49,8 @@ export const authenticate = async (req, res, next) => {
         });
     }
 };
+
+export const requireAuth = authenticate;
 
 export const optionalAuthenticate = async (req, res, next) => {
     const authHeader = req.headers.authorization;

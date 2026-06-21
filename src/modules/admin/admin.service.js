@@ -1,4 +1,4 @@
-import { prisma } from '../../config/db.js';
+import { prisma } from '../../lib/prisma.js';
 import { ApiError } from '../../utils/apiError.js';
 import { getPagination } from '../../utils/pagination.js';
 
@@ -19,8 +19,15 @@ const paginate = (query) => {
     return { page, limit, skip: (page - 1) * limit };
 };
 
+const assertValidId = (id, label = 'id') => {
+    if (!Number.isInteger(id)) {
+        throw new ApiError(400, `Invalid ${label}`);
+    }
+};
+
 export const listAdminUsers = async (query) => {
     const { page, limit, skip } = paginate(query);
+    const normalizedRole = query.role === 'end_user' ? 'user' : query.role;
     const where = {
         ...(query.search
             ? {
@@ -30,7 +37,7 @@ export const listAdminUsers = async (query) => {
                 ]
             }
             : {}),
-        ...(query.role ? { role: query.role } : {})
+        ...(normalizedRole ? { role: normalizedRole } : {})
     };
 
     const [users, total] = await Promise.all([
@@ -51,6 +58,8 @@ export const listAdminUsers = async (query) => {
 };
 
 export const updateAdminUserRole = async ({ targetUserId, currentUserId, role }) => {
+    assertValidId(targetUserId, 'user id');
+
     const normalizedRole = role === 'end_user' ? 'user' : role;
     const validRoles = ['user', 'moderator', 'super_admin'];
 
@@ -62,6 +71,15 @@ export const updateAdminUserRole = async ({ targetUserId, currentUserId, role })
         throw new ApiError(400, 'You cannot downgrade your own role');
     }
 
+    const existingUser = await prisma.user.findUnique({
+        where: { id: targetUserId },
+        select: { id: true }
+    });
+
+    if (!existingUser) {
+        throw new ApiError(404, 'User not found');
+    }
+
     return prisma.user.update({
         where: { id: targetUserId },
         data: { role: normalizedRole },
@@ -70,8 +88,19 @@ export const updateAdminUserRole = async ({ targetUserId, currentUserId, role })
 };
 
 export const banUser = async ({ targetUserId, currentUserId }) => {
+    assertValidId(targetUserId, 'user id');
+
     if (targetUserId === currentUserId) {
         throw new ApiError(400, 'You cannot ban your own account');
+    }
+
+    const existingUser = await prisma.user.findUnique({
+        where: { id: targetUserId },
+        select: { id: true }
+    });
+
+    if (!existingUser) {
+        throw new ApiError(404, 'User not found');
     }
 
     await prisma.user.update({
@@ -103,6 +132,15 @@ export const flagReview = async (reviewId) => {
 };
 
 export const moderateDeleteReview = async (reviewId) => {
+    const review = await prisma.review.findUnique({
+        where: { id: reviewId },
+        select: { id: true }
+    });
+
+    if (!review) {
+        throw new ApiError(404, 'Review not found');
+    }
+
     await prisma.review.update({
         where: { id: reviewId },
         data: { isDeleted: true }

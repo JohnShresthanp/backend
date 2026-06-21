@@ -1,6 +1,6 @@
 import express from 'express';
-import { authenticate } from '../../middlewares/auth.middleware.js';
-import { isModeratorOrHigher, isSuperAdmin } from '../../middlewares/role.middleware.js';
+import { requireAuth } from '../../middlewares/auth.middleware.js';
+import { requireRole } from '../../middlewares/role.middleware.js';
 import { posterUpload } from '../../middlewares/upload.js';
 import {
     addNepaliCast,
@@ -19,13 +19,13 @@ import {
 
 const router = express.Router();
 
-router.post('/tmdb/sync/:tmdb_id', authenticate, isModeratorOrHigher, syncTmdbMovie);
-router.get('/recommended', authenticate, recommendedMovies);
-router.post('/nepali', authenticate, isModeratorOrHigher, posterUpload.single('poster'), createNepali);
-router.put('/nepali/:id', authenticate, isModeratorOrHigher, posterUpload.single('poster'), updateNepali);
-router.delete('/nepali/:id', authenticate, isSuperAdmin, deleteNepali);
-router.post('/nepali/:id/cast', authenticate, isModeratorOrHigher, addNepaliCast);
-router.delete('/nepali/:id/cast/:castId', authenticate, isModeratorOrHigher, deleteNepaliCast);
+router.post('/tmdb/sync/:tmdb_id', requireAuth, requireRole('moderator', 'super_admin'), syncTmdbMovie);
+router.get('/recommended', requireAuth, recommendedMovies);
+router.post('/nepali', requireAuth, requireRole('moderator', 'super_admin'), posterUpload.single('poster'), createNepali);
+router.put('/nepali/:id', requireAuth, requireRole('moderator', 'super_admin'), posterUpload.single('poster'), updateNepali);
+router.delete('/nepali/:id', requireAuth, requireRole('super_admin'), deleteNepali);
+router.post('/nepali/:id/cast', requireAuth, requireRole('moderator', 'super_admin'), addNepaliCast);
+router.delete('/nepali/:id/cast/:castId', requireAuth, requireRole('moderator', 'super_admin'), deleteNepaliCast);
 router.get('/popular', popularMovies);
 router.get('/new-releases', newReleases);
 router.get('/search', search);

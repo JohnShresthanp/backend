@@ -1,4 +1,4 @@
-import { prisma } from '../../config/db.js';
+import { prisma } from '../../lib/prisma.js';
 import { ApiError } from '../../utils/apiError.js';
 import { logActivity } from '../../utils/activityLogger.js';
 
@@ -49,6 +49,10 @@ export const updateList = async ({ listId, userId, body }) => {
         throw new ApiError(400, 'Cannot rename system lists');
     }
 
+    if (body.name !== undefined && !body.name.trim()) {
+        throw new ApiError(400, 'List name is required');
+    }
+
     return prisma.list.update({
         where: { id: listId },
         data: {
@@ -71,6 +75,10 @@ export const deleteList = async ({ listId, userId }) => {
 };
 
 export const addMovieToList = async ({ listId, userId, body }) => {
+    if (!body.movieId) {
+        throw new ApiError(400, 'movieId is required');
+    }
+
     const list = await getOwnedList({ listId, userId });
     const movie = await prisma.movie.findUnique({
         where: { id: body.movieId },
@@ -79,6 +87,12 @@ export const addMovieToList = async ({ listId, userId, body }) => {
 
     if (!movie) {
         throw new ApiError(404, 'Movie not found');
+    }
+
+    const sortOrder = body.sortOrder !== undefined ? parseInt(body.sortOrder) : null;
+
+    if (body.sortOrder !== undefined && Number.isNaN(sortOrder)) {
+        throw new ApiError(400, 'sortOrder must be a valid number');
     }
 
     await prisma.listMovie.upsert({
@@ -92,11 +106,11 @@ export const addMovieToList = async ({ listId, userId, body }) => {
             listId,
             movieId: movie.id,
             notes: body.notes || null,
-            sortOrder: body.sortOrder !== undefined ? parseInt(body.sortOrder) : null
+            sortOrder
         },
         update: {
             notes: body.notes || null,
-            sortOrder: body.sortOrder !== undefined ? parseInt(body.sortOrder) : null
+            sortOrder
         }
     });
 

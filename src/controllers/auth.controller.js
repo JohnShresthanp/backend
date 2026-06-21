@@ -1,4 +1,4 @@
-import { prisma } from '../config/db.js';
+import { prisma } from '../lib/prisma.js';
 import { hashPassword, comparePassword } from '../utils/hash.js';
 import { generateToken } from '../utils/jwt.js';
 import {
@@ -39,13 +39,40 @@ const publicUserSelect = {
 };
 
 const systemListsForUser = (userId) => ({
-    create: [
+    data: [
         { userId, name: 'Watchlist', isSystem: true, systemType: 'watchlist' },
         { userId, name: 'Liked Movies', isSystem: true, systemType: 'liked' },
         { userId, name: 'Watched', isSystem: true, systemType: 'watched' }
     ],
     skipDuplicates: true
 });
+
+const findExistingAuthIdentity = (username, email) => prisma.user.findFirst({
+    where: {
+        OR: [
+            { email },
+            { username }
+        ]
+    },
+    select: {
+        id: true,
+        email: true,
+        username: true
+    }
+});
+
+const handleExistingAuthIdentity = (res, existingUser, { username, email }) => {
+    if (!existingUser) {
+        return false;
+    }
+
+    const message = existingUser.email === email
+        ? 'User with this email already exists'
+        : `Username "${username}" is already taken`;
+
+    res.status(409).json({ message });
+    return true;
+};
 
 const issueAuthResponse = (res, status, message, user) => {
     const token = generateToken(user);
@@ -62,15 +89,10 @@ export const registerUser = async (req, res) => {
         const validatedData = registerSchema.parse(req.body);
         const { username, email, password } = validatedData;
 
-        const existingUser = await prisma.user.findUnique({
-            where: { email },
-            select: { id: true }
-        });
+        const existingUser = await findExistingAuthIdentity(username, email);
 
-        if (existingUser) {
-            return res.status(409).json({
-                message: 'User with this email already exists'
-            });
+        if (handleExistingAuthIdentity(res, existingUser, { username, email })) {
+            return;
         }
 
         const passwordHash = await hashPassword(password);
@@ -125,15 +147,10 @@ export const registerSuperAdmin = async (req, res) => {
         const validatedData = registerSchema.parse(req.body);
         const { username, email, password } = validatedData;
 
-        const existingUser = await prisma.user.findUnique({
-            where: { email },
-            select: { id: true }
-        });
+        const existingUser = await findExistingAuthIdentity(username, email);
 
-        if (existingUser) {
-            return res.status(409).json({
-                message: 'User with this email already exists'
-            });
+        if (handleExistingAuthIdentity(res, existingUser, { username, email })) {
+            return;
         }
 
         const passwordHash = await hashPassword(password);

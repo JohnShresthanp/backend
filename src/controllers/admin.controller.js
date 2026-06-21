@@ -1,4 +1,4 @@
-import { prisma } from '../config/db.js';
+import { prisma } from '../lib/prisma.js';
 
 const validRoles = ['user', 'moderator', 'super_admin'];
 const roleRank = {
@@ -163,7 +163,7 @@ export const updateUserRole = async (req, res) => {
     }
 };
 
-// Delete user (Super admin only, cannot delete self)
+// Ban user (Super admin only, cannot ban self)
 export const deleteUser = async (req, res) => {
     try {
         const userId = parseInt(req.params.id);
@@ -216,15 +216,16 @@ export const deleteUser = async (req, res) => {
                 }
             });
 
-            await tx.user.delete({
-                where: { id: userId }
+            await tx.user.update({
+                where: { id: userId },
+                data: { isBanned: true }
             });
         });
 
         res.status(200).json({
-            message: 'User deleted successfully',
-            deletedUser: targetUser,
-            deletedBy: {
+            message: 'User banned successfully',
+            bannedUser: targetUser,
+            bannedBy: {
                 id: currentUser.id,
                 username: currentUser.username,
                 role: currentUser.role

@@ -1,4 +1,4 @@
-import { prisma } from '../../config/db.js';
+import { prisma } from '../../lib/prisma.js';
 import { tmdb } from '../../config/tmdb.js';
 import { ApiError } from '../../utils/apiError.js';
 import {

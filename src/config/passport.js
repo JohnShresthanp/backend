@@ -14,13 +14,38 @@ const oauthUserSelect = {
 };
 
 const systemListsForUser = (userId) => ({
-    create: [
+    data: [
         { userId, name: 'Watchlist', isSystem: true, systemType: 'watchlist' },
         { userId, name: 'Liked Movies', isSystem: true, systemType: 'liked' },
         { userId, name: 'Watched', isSystem: true, systemType: 'watched' }
     ],
     skipDuplicates: true
 });
+
+const normalizeUsername = (value, fallback) => {
+    const base = String(value || fallback || 'user')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_.-]/g, '-')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 40);
+
+    return base || 'user';
+};
+
+const buildUniqueUsername = async (tx, preferredUsername, fallback) => {
+    const baseUsername = normalizeUsername(preferredUsername, fallback);
+    let username = baseUsername;
+    let counter = 2;
+
+    while (await tx.user.findUnique({ where: { username }, select: { id: true } })) {
+        username = `${baseUsername}-${counter}`;
+        counter += 1;
+    }
+
+    return username;
+};
 
 const upsertOAuthUser = async ({ provider, providerId, email, username, avatarUrl }) => {
     if (!email) {
@@ -57,9 +82,11 @@ const upsertOAuthUser = async ({ provider, providerId, email, username, avatarUr
     }
 
     const result = await prisma.$transaction(async (tx) => {
+        const uniqueUsername = await buildUniqueUsername(tx, username, email.split('@')[0]);
+
         const user = await tx.user.create({
             data: {
-                username,
+                username: uniqueUsername,
                 email,
                 role: 'user',
                 avatar_url: avatarUrl,

@@ -1,5 +1,21 @@
 export const errorHandler = (err, req, res, next) => {
-    const statusCode = err.statusCode || 500;
+    let statusCode = err.statusCode || 500;
+    let message = err.message || 'Internal server error';
+
+    if (err.code === 'P2002') {
+        statusCode = 409;
+        message = `Duplicate value for ${err.meta?.target?.join(', ') || 'unique field'}`;
+    }
+
+    if (err.code === 'P2025') {
+        statusCode = 404;
+        message = 'Record not found';
+    }
+
+    if (err.name === 'PrismaClientValidationError') {
+        statusCode = 400;
+        message = 'Invalid request data';
+    }
 
     if (statusCode === 500) {
         console.error(err);
@@ -7,6 +23,6 @@ export const errorHandler = (err, req, res, next) => {
 
     res.status(statusCode).json({
         success: false,
-        message: err.message || 'Internal server error'
+        message
     });
 };

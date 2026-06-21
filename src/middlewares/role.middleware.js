@@ -5,8 +5,8 @@ const ROLE_HIERARCHY = {
     'super_admin': 3
 };
 
-// Check if user has required role or higher
-export const requireRole = (requiredRole) => {
+// Check if user has any allowed role. A single role keeps the old "or higher" behavior.
+export const requireRole = (...requiredRoles) => {
     return (req, res, next) => {
         if (!req.user) {
             return res.status(401).json({ 
@@ -15,6 +15,21 @@ export const requireRole = (requiredRole) => {
         }
 
         const userRole = req.user.role;
+        const allowedRoles = requiredRoles.length ? requiredRoles : ['super_admin'];
+
+        if (allowedRoles.length > 1) {
+            if (!allowedRoles.includes(userRole)) {
+                return res.status(403).json({
+                    message: `Access denied. Required role: ${allowedRoles.join(' or ')}.`,
+                    currentRole: userRole,
+                    requiredRoles: allowedRoles
+                });
+            }
+
+            return next();
+        }
+
+        const requiredRole = allowedRoles[0];
         const userLevel = ROLE_HIERARCHY[userRole];
         const requiredLevel = ROLE_HIERARCHY[requiredRole];
 

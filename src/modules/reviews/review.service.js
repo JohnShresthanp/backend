@@ -1,4 +1,4 @@
-import { prisma } from '../../config/db.js';
+import { prisma } from '../../lib/prisma.js';
 import { ApiError } from '../../utils/apiError.js';
 import { getPagination } from '../../utils/pagination.js';
 import { logActivity } from '../../utils/activityLogger.js';
@@ -32,6 +32,11 @@ const paginate = (query) => {
 
 export const createReview = async ({ userId, body }) => {
     const rating = validateRating(body.rating);
+
+    if (!body.movieId) {
+        throw new ApiError(400, 'movieId is required');
+    }
+
     const movie = await prisma.movie.findUnique({
         where: { id: body.movieId },
         select: { id: true, title: true, posterUrl: true }
@@ -41,19 +46,47 @@ export const createReview = async ({ userId, body }) => {
         throw new ApiError(404, 'Movie not found');
     }
 
-    const review = await prisma.review.create({
-        data: {
-            userId,
-            movieId: movie.id,
-            rating,
-            body: body.body || null,
-            containsSpoiler: Boolean(body.containsSpoiler)
+    const existingReview = await prisma.review.findUnique({
+        where: {
+            userId_movieId: {
+                userId,
+                movieId: movie.id
+            }
         },
-        include: {
-            user: { select: publicUserSelect },
-            movie: { select: { id: true, title: true, posterUrl: true } }
-        }
+        select: { id: true, isDeleted: true }
     });
+
+    if (existingReview && !existingReview.isDeleted) {
+        throw new ApiError(409, 'You have already reviewed this movie');
+    }
+
+    const review = existingReview
+        ? await prisma.review.update({
+            where: { id: existingReview.id },
+            data: {
+                rating,
+                body: body.body || null,
+                containsSpoiler: Boolean(body.containsSpoiler),
+                isDeleted: false
+            },
+            include: {
+                user: { select: publicUserSelect },
+                movie: { select: { id: true, title: true, posterUrl: true } }
+            }
+        })
+        : await prisma.review.create({
+            data: {
+                userId,
+                movieId: movie.id,
+                rating,
+                body: body.body || null,
+                containsSpoiler: Boolean(body.containsSpoiler)
+            },
+            include: {
+                user: { select: publicUserSelect },
+                movie: { select: { id: true, title: true, posterUrl: true } }
+            }
+        });
 
     await logActivity({
         actorId: userId,

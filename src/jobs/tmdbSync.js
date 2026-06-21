@@ -1,7 +1,8 @@
 import cron from 'node-cron';
-import { prisma } from '../config/db.js';
+import { prisma } from '../lib/prisma.js';
 import { tmdb } from '../config/tmdb.js';
-import { refreshTmdbListMovie, refreshTmdbMovie } from '../modules/movies/movie.service.js';
+import { refreshTmdbListMovie } from '../modules/movies/movie.service.js';
+import { mapTmdbMovieToPrisma } from '../utils/tmdbMapper.js';
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -19,7 +20,12 @@ const syncFullMovieBatch = async (movies) => {
         }
 
         const response = await tmdb.get(`/movie/${movie.tmdbId}`);
-        await refreshTmdbMovie(response.data);
+        const { slug, createdById, ...movieData } = mapTmdbMovieToPrisma(response.data);
+
+        await prisma.movie.update({
+            where: { id: movie.id },
+            data: movieData
+        });
     }
 };
 

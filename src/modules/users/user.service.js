@@ -1,4 +1,4 @@
-import { prisma } from '../../config/db.js';
+import { prisma } from '../../lib/prisma.js';
 import { ApiError } from '../../utils/apiError.js';
 import { getPagination } from '../../utils/pagination.js';
 import { logActivity } from '../../utils/activityLogger.js';
